@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#240612}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+h1{position:fixed;top:calc(24px + env(safe-area-inset-top));width:100%;margin:0;text-align:center;font:18px sans-serif;color:#e8c9d2}
+#w{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));height:22%;background:#15121a;border-radius:12px;overflow:hidden;font:11px/1.6 monospace;color:#b9b4c6}
+#w b{display:block;padding:6px 12px;color:#777}
+pre{margin:0;padding:0 12px}
+</style></head><body>
+<canvas id="c"></canvas><h1 id="h"></h1>
+<div id="w"><b>🔴 🟡 🟢 bloom.js</b><pre id="p"></pre></div>
+<script>
+// ===== ПОМЕНЯЙТЕ ПОД СЕБЯ =====
+const TITLE='для тебя:', WORD='@%#*+=:';
+// ==============================
+window.Telegram&&Telegram.WebApp.expand();
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+let W,H,S;
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);S=Math.min(W*.42,H*.25)}
+size();onresize=size;
+const LAYERS=[[3,.3],[4,.45],[5,.6],[5,.75],[6,.9],[7,1.05]];
+const pts=[];
+LAYERS.forEach(([k,len],l)=>{for(let i=0;i<k;i++)for(let a=0;a<=30;a++)for(let b=0;b<=30;b++)pts.push({l,k,i,len,u:a/30,v:b/15-1})});
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function petal(p,bloom){
+  const {l,k,i,len,u,v}=p;
+  const phi=6.283*i/k+l*.9;
+  const open=.12+(.25+l*.17)*bloom;          // угол раскрытия
+  const width=Math.sin(Math.PI*Math.min(u*.72+.04,1))*.85;
+  const a=v*width*(6.283/k)*.8;
+  const r=len*Math.sin(open*u*1.3)+.04;
+  const y=len*u*Math.cos(open*u)*.6 - (u>.8?(u-.8)*.3*bloom:0)+v*v*.08*u;
+  return [r*Math.cos(phi+a), y, r*Math.sin(phi+a)];
+}
+const sparks=Array.from({length:30},()=>({x:Math.random(),y:Math.random(),s:1+Math.random()*3}));
+function draw(ms){
+  const t=(ms/1000)%15, bloom=ease((t-.5)/5), gone=ease((t-11)/3);
+  const bg=g.createRadialGradient(W/2,H*.4,0,W/2,H*.4,H*.6);
+  bg.addColorStop(0,'#5a1028');bg.addColorStop(1,'#1c040e');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.fillStyle='#e0587a55';
+  for(const s of sparks){g.beginPath();g.arc(s.x*W,(s.y*H+ms*s.s*.008)%H,s.s,0,7);g.fill()}
+  const cell=Math.max(4,S/34), grid=new Map(), yaw=t*.25, tilt=1.05;
+  for(const p of pts){
+    let [x,y,z]=petal(p,bloom);
+    const X=x*Math.cos(yaw)-z*Math.sin(yaw), Z=x*Math.sin(yaw)+z*Math.cos(yaw);
+    const Y=y*Math.cos(tilt)-Z*Math.sin(tilt)*.95, depth=y*Math.sin(tilt)+Z*Math.cos(tilt);
+    const cx=Math.round(X*S/cell), cy=Math.round((-Y+.1)*S/cell), key=cx+','+cy;
+    const old=grid.get(key);
+    if(!old||depth>old.d)grid.set(key,{cx,cy,d:depth,p});
+  }
+  g.font=`bold ${cell*1.5}px monospace`;g.textAlign='center';
+  for(const {cx,cy,p} of grid.values()){
+    const edge=p.u>.9||Math.abs(p.v)>.88;
+    const light=Math.min(80,18+p.u*30+(p.l%2)*5+(edge?25:0));
+    const n=Math.abs(Math.sin(cx*12.9+cy*78.2)*43758)%1;
+    const x=W/2+cx*cell+gone*(n-.5)*W, y=H*.4+cy*cell-gone*n*H*.5;
+    g.globalAlpha=(1-gone)*ease(t/1.5);
+    g.fillStyle=`hsl(345 75% ${light*.6}%)`;
+    g.fillRect(x-cell/2,y-cell/2,cell+.5,cell+.5);
+    g.fillStyle=`hsl(345 85% ${light+12}%)`;
+    g.fillText(WORD[((cx+cy*3)%WORD.length+WORD.length)%WORD.length],x,y+cell/2);
+  }
+  g.globalAlpha=1;
+  document.getElementById('h').textContent=TITLE.slice(0,Math.floor(t*6))+(ms%900<450?'|':' ');
+  const code=petal.toString().split('\n');
+  const n=Math.floor(t*3)%code.length;
+  document.getElementById('p').textContent=code.slice(Math.max(0,n-5),n+1).join('\n');
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script></body></html>
